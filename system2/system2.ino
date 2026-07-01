@@ -1,105 +1,130 @@
 #include <DHT.h>
 #include <OneWire.h>
 #include <DallasTemperature.h>
+#include <WiFi.h>
+#include <HTTPClient.h>
 
 #define SOIL_TEMP_PIN 32
-
 #define LIGHT_SENSOR_PIN 27
 
 OneWire oneWire(SOIL_TEMP_PIN);
 DallasTemperature soilSensor(&oneWire);
 
-#define DHTPIN 33      // GPIO33
+#define DHTPIN 33
 #define DHTTYPE DHT22
 
 DHT dht(DHTPIN, DHTTYPE);
 
 #define SOIL_MOISTURE_PIN 34
+#define LED_PIN 25
 
 const int DRY_VALUE = 4095;
 const int WET_VALUE = 2250;
 
+const char* WIFI_SSID = "Connectify-nara";
+const char* WIFI_PASSWORD = "12345678";
+
+const char* THINGSPEAK_API_KEY = "NVR5J6L7NMLH5W97";
+const unsigned long THINGSPEAK_INTERVAL = 15000;
+
+unsigned long lastThingSpeakUpdate = 0;
 
 int readSoilMoisture() {
     int raw = analogRead(SOIL_MOISTURE_PIN);
-
-    int moisture = map(
-        raw,
-        DRY_VALUE,
-        WET_VALUE,
-        0,
-        100
-    );
-
+    int moisture = map(raw, DRY_VALUE, WET_VALUE, 0, 100);
     moisture = constrain(moisture, 0, 100);
-
     return moisture;
 }
 
+void sendToThingSpeak(float soilMoisture, float soilTemp, float airTemp, float humidity, int light) {
+    if (WiFi.status() != WL_CONNECTED) return;
+
+    digitalWrite(LED_PIN, HIGH);
+    HTTPClient http;
+    String url = "https://api.thingspeak.com/update?api_key=";
+    url += THINGSPEAK_API_KEY;
+    url += "&field1=" + String(soilMoisture, 1);
+    url += "&field2=" + String(soilTemp, 2);
+    url += "&field3=0";
+    url += "&field6=" + String(light);
+    url += "&field7=" + String(airTemp, 1);
+    url += "&field8=" + String(humidity, 1);
+
+    http.begin(url);
+    int httpCode = http.GET();
+    if (httpCode > 0) {
+        Serial.printf("ThingSpeak update OK, code: %d\n", httpCode);
+    } else {
+        Serial.printf("ThingSpeak update failed: %s\n", http.errorToString(httpCode).c_str());
+    }
+    http.end();
+    digitalWrite(LED_PIN, LOW);
+}
 
 void setup() {
-  Serial.begin(115200);
+    Serial.begin(115200);
+    delay(1000);
 
-  Serial.println("Starting DHT22...");
-  dht.begin();
+    Serial.println("HydraCrop system2 starting...");
 
-  Serial.println("Starting soil temperature sensor...");
-  soilSensor.begin();
+    dht.begin();
+    soilSensor.begin();
+    pinMode(LED_PIN, OUTPUT);
+    digitalWrite(LED_PIN, LOW);
+
+    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+    Serial.printf("Connecting to WiFi: %s\n", WIFI_SSID);
+
+    int attempts = 0;
+    while (WiFi.status() != WL_CONNECTED && attempts < 40) {
+        delay(500);
+        Serial.print(".");
+        attempts++;
+    }
+    Serial.println();
+
+    if (WiFi.status() == WL_CONNECTED) {
+        Serial.printf("WiFi connected, IP: %s\n", WiFi.localIP().toString().c_str());
+    } else {
+        Serial.println("WiFi connection failed. Check SSID/password.");
+    }
+
+    lastThingSpeakUpdate = millis();
 }
 
 void loop() {
-  float humidity = dht.readHumidity();
-  float temperature = dht.readTemperature();
+    static unsigned long lastSensorRead = 0;
+    static float lastHumidity = 0;
+    static float lastAirTemp = 0;
+    static float lastSoilTemp = 0;
+    static int lastMoisture = 0;
+    static int lastLight = 0;
 
-  if (isnan(humidity) || isnan(temperature)) {
-    Serial.println("Failed to read from DHT22");
-    delay(2000);
-    return;
-  }
+    if (millis() - lastSensorRead >= 2000) {
+        lastSensorRead = millis();
 
-  Serial.print("Temperature: ");
-  Serial.print(temperature);
-  Serial.println(" °C");
+        float humidity = dht.readHumidity();
+        float temperature = dht.readTemperature();
 
-  Serial.print("Humidity: ");
-  Serial.print(humidity);
-  Serial.println(" %");
-  Serial.println();
+        if (!isnan(humidity) && !isnan(temperature)) {
+            lastHumidity = humidity;
+            lastAirTemp = temperature;
+        }
 
-  delay(2000);
+        soilSensor.requestTemperatures();
+        float soilTemp = soilSensor.getTempCByIndex(0);
+        if (soilTemp != DEVICE_DISCONNECTED_C) {
+            lastSoilTemp = soilTemp;
+        }
 
-   soilSensor.requestTemperatures();
+        lastMoisture = readSoilMoisture();
+        lastLight = analogRead(LIGHT_SENSOR_PIN);
+    }
 
-  float soilTemp = soilSensor.getTempCByIndex(0);
-
-  if (soilTemp == DEVICE_DISCONNECTED_C) {
-    Serial.println("Soil sensor not found!");
-  } else {
-    Serial.print("Soil Temperature: ");
-    Serial.print(soilTemp);
-    Serial.println(" °C");
-  }
-
-
-  int raw = analogRead(SOIL_MOISTURE_PIN);
-    int moisture = readSoilMoisture();
-
-    Serial.print("Raw: ");
-    Serial.print(raw);
-
-    Serial.print("  Moisture: ");
-    Serial.print(moisture);
-    Serial.println("%");
-
-    delay(1000);
-
-
-      int light = analogRead(LIGHT_SENSOR_PIN);
-
-  Serial.print("Light level: ");
-  Serial.println(light);
-
-  delay(1000);
-
-  
+    if (WiFi.status() == WL_CONNECTED) {
+        if (millis() - lastThingSpeakUpdate >= THINGSPEAK_INTERVAL) {
+            lastThingSpeakUpdate = millis();
+            sendToThingSpeak(lastMoisture, lastSoilTemp, lastAirTemp, lastHumidity, lastLight);
+        }
+    }
 }
