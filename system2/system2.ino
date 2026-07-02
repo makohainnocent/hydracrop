@@ -18,8 +18,8 @@ DHT dht(DHTPIN, DHTTYPE);
 #define SOIL_MOISTURE_PIN 34
 #define LED_PIN 25
 
-const int DRY_VALUE = 4095;
-const int WET_VALUE = 2250;
+const int DRY_VALUE = 2640;
+const int WET_VALUE = 2332;
 
 const char* WIFI_SSID = "Connectify-nara";
 const char* WIFI_PASSWORD = "12345678";
@@ -45,7 +45,6 @@ void sendToThingSpeak(float soilMoisture, float soilTemp, float airTemp, float h
     url += THINGSPEAK_API_KEY;
     url += "&field1=" + String(soilMoisture, 1);
     url += "&field2=" + String(soilTemp, 2);
-    url += "&field3=0";
     url += "&field6=" + String(light);
     url += "&field7=" + String(airTemp, 1);
     url += "&field8=" + String(humidity, 1);
@@ -99,6 +98,8 @@ void loop() {
     static float lastSoilTemp = 0;
     static int lastMoisture = 0;
     static int lastLight = 0;
+    static int lastRawMoisture = 0;
+    static int lastRawLight = 0;
 
     if (millis() - lastSensorRead >= 2000) {
         lastSensorRead = millis();
@@ -117,8 +118,13 @@ void loop() {
             lastSoilTemp = soilTemp;
         }
 
+        lastRawMoisture = analogRead(SOIL_MOISTURE_PIN);
         lastMoisture = readSoilMoisture();
-        lastLight = analogRead(LIGHT_SENSOR_PIN);
+        lastRawLight = analogRead(LIGHT_SENSOR_PIN);
+        lastLight = lastRawLight;
+
+        Serial.printf("Raw Soil Moisture: %d, Moisture: %d%%, Raw Light: %d, Light: %d\n",
+            lastRawMoisture, lastMoisture, lastRawLight, lastLight);
     }
 
     if (WiFi.status() == WL_CONNECTED) {

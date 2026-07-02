@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#34495e">
+    <title>HydraCrop IoT</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="app-header">
+        <h1>🌿 HydraCrop IoT</h1>
+    </div>
+    <div class="dashboard">
+        <div class="chart">
+            <h2>💧 Soil Moisture</h2>
+            <iframe src="https://api.thingspeak.com/channels/3350278/charts/1?api_key=5S597JOS30B2GWKE" height="300"></iframe>
+        </div>
+        <div class="chart">
+            <h2>🌡️ Soil Temperature</h2>
+            <iframe src="https://api.thingspeak.com/channels/3350278/charts/2?api_key=5S597JOS30B2GWKE" height="300"></iframe>
+        </div>
+        <div class="chart">
+            <h2>🌡️ Air Temperature</h2>
+            <iframe width="450" height="260" style="border: 1px solid #cccccc;" src="https://thingspeak.com/channels/3350278/charts/7?bgcolor=%23ffffff&color=%23d62020&dynamic=true&results=60&type=line&update=15"></iframe>
+        </div>
+        <div class="chart">
+            <h2>💧 Humidity</h2>
+            <iframe width="450" height="260" style="border: 1px solid #cccccc;" src="https://thingspeak.com/channels/3350278/charts/8?bgcolor=%23ffffff&color=%23d62020&dynamic=true&results=60&type=line&update=15"></iframe>
+        </div>
+        <div class="chart">
+            <h2>☀️ Light Intensity</h2>
+            <iframe width="450" height="260" style="border: 1px solid #cccccc;" src="https://thingspeak.com/channels/3350278/charts/6?bgcolor=%23ffffff&color=%23d62020&dynamic=true&results=60&type=line&update=15"></iframe>
+        </div>
+        <div class="control">
+            <h2>🚰 Valve Control</h2>
+            <div class="mode-selector">
+                <label>
+                    <input type="radio" name="mode" value="auto" id="modeAuto">
+                    Auto Mode
+                </label>
+                <label>
+                    <input type="radio" name="mode" value="manual" id="modeManual">
+                    Manual Mode
+                </label>
+            </div>
+            <label class="switch">
+                <input type="checkbox" id="valveToggle">
+                <span class="slider"></span>
+            </label>
+            <p id="valveStatus">Loading...</p>
+        </div>
+        <div class="thresholds">
+            <h2>⚙️ Thresholds</h2>
+            <label>Dry Threshold (%): <input type="number" id="dryThreshold" min="0" max="100"></label><br>
+            <label>Wet Threshold (%): <input type="number" id="wetThreshold" min="0" max="100"></label><br>
+            <button id="updateThresholds">Update Thresholds</button>
+            <p id="thresholdStatus">Loading...</p>
+        </div>
+    </div>
+    <script src="script.js"></script>
+</body>
+</html>
